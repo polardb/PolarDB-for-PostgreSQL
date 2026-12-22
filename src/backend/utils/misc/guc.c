@@ -3020,7 +3020,7 @@ static struct config_bool ConfigureNamesBool[] =
 	},
 
 	{
-		{"polar_enable_multi_syslogger", PGC_SIGHUP, LOGGING_WHERE,
+		{"polar_enable_multi_syslogger", PGC_POSTMASTER, LOGGING_WHERE,
 			gettext_noop("Enable polar multi sys logger."),
 			NULL,
 			GUC_NO_SHOW_ALL | GUC_NO_RESET_ALL | POLAR_GUC_IS_INVISIBLE | POLAR_GUC_IS_CHANGABLE
