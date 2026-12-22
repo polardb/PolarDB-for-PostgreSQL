@@ -2967,43 +2967,34 @@ ClosePostmasterPorts(bool am_syslogger)
 	if (!am_syslogger)
 	{
 #ifndef WIN32
-		if (!polar_enable_multi_syslogger)
-		{
-			if (syslogPipe[0] >= 0)
-				close(syslogPipe[0]);
-			syslogPipe[0] = -1;
-		}
-		else
-		{
-			/* POLAR */
-			int			i;
+		if (syslogPipe[0] >= 0)
+			close(syslogPipe[0]);
+		syslogPipe[0] = -1;
 
-			for (i = 0; i < polar_syslogger_num; i++)
-			{
-				if (syslogChannels[i][0] >= 0)
-					close(syslogChannels[i][0]);
-				syslogChannels[i][0] = -1;
-			}
-			/* POLAR end */
+		/*
+		 * POLAR: close the read ends of any extra syslogger channels. Channel
+		 * 0 uses syslogPipe above, while channels 1..N-1 use syslogChannels.
+		 */
+		for (int i = 1; i < MAX_SYSLOGGER_NUM; i++)
+		{
+			if (syslogChannels[i][0] >= 0)
+				close(syslogChannels[i][0]);
+			syslogChannels[i][0] = -1;
 		}
+		/* POLAR end */
 #else
-		if (!polar_enable_multi_syslogger)
-		{
-			if (syslogPipe[0])
-				CloseHandle(syslogPipe[0]);
-			syslogPipe[0] = 0;
-		}
-		else
-		{
-			int			i;
+		if (syslogPipe[0])
+			CloseHandle(syslogPipe[0]);
+		syslogPipe[0] = 0;
 
-			for (i = 0; i < polar_syslogger_num; i++)
-			{
-				if (syslogChannels[i][0])
-					CloseHandle(syslogChannels[i][0])
-						syslogChannels[i][0] = 0;
-			}
+		/* POLAR */
+		for (int i = 1; i < MAX_SYSLOGGER_NUM; i++)
+		{
+			if (syslogChannels[i][0])
+				CloseHandle(syslogChannels[i][0]);
+			syslogChannels[i][0] = 0;
 		}
+		/* POLAR end */
 #endif
 	}
 
@@ -3112,8 +3103,22 @@ SIGHUP_handler(SIGNAL_ARGS)
 			signal_child(AutoVacPID, SIGHUP);
 		if (PgArchPID != 0)
 			signal_child(PgArchPID, SIGHUP);
-		if (SysLoggerPID != 0)
-			signal_child(SysLoggerPID, SIGHUP);
+
+		/* POLAR */
+		if (!polar_enable_multi_syslogger)
+		{
+			if (SysLoggerPID != 0)
+				signal_child(SysLoggerPID, SIGHUP);
+		}
+		else
+		{
+			for (int i = 0; i < polar_syslogger_num; i++)
+			{
+				if (SysLoggerPIDs[i] != 0)
+					signal_child(SysLoggerPIDs[i], SIGHUP);
+			}
+		}
+		/* POLAR end */
 
 		/* POLAR: signal logindex background process */
 		if (LogIndexBgPID != 0)
