@@ -163,8 +163,14 @@ HANDLE		syslogPipe[2] = {0, 0};
 
 /* POLAR */
 #ifndef WIN32
-bool		polar_syslog_channel_is_inited = false;
-int			syslogChannels[MAX_SYSLOGGER_NUM][2];
+StaticAssertDecl(MAX_SYSLOGGER_NUM == 16,
+				 "syslogChannels initializer must match MAX_SYSLOGGER_NUM");
+int			syslogChannels[MAX_SYSLOGGER_NUM][2] = {
+	{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
+	{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
+	{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
+	{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}
+};
 #else
 HANDLE		syslogChannels[MAX_SYSLOGGER_NUM][2] = {0};
 #endif
@@ -806,11 +812,6 @@ SysLogger_Start(int loggerIndex)
 	 */
 #ifndef WIN32
 	/* POLAR */
-	if (!polar_syslog_channel_is_inited)
-	{
-		memset(syslogChannels, -1, sizeof(syslogChannels));
-		polar_syslog_channel_is_inited = true;
-	}
 	if (loggerIndex == 0)
 	{
 		if (syslogPipe[0] < 0)
@@ -1760,6 +1761,13 @@ update_metainfo_datafile(void)
 {
 	FILE	   *fh;
 	mode_t		oumask;
+
+	/*
+	 * POLAR: only logger 0 owns current_logfiles so extra syslogger processes
+	 * do not race on current_logfiles.tmp or overwrite it with stale paths.
+	 */
+	if (MyLoggerIndex != 0)
+		return;
 
 	if (!(Log_destination & LOG_DESTINATION_STDERR) &&
 		!(Log_destination & LOG_DESTINATION_CSVLOG) &&
